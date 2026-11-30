@@ -2,32 +2,78 @@ from pathlib import Path
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 from indexer import CodeIndexer
-
+from threading import Timer, Lock
 
 class CodeChangeHandler(FileSystemEventHandler):
 
-    def __init__(self, indexer):
+    def __init__(self, indexer, delay=1.0):
         self.indexer = indexer
+        self.delay = delay
+        self.timers = {}
+        self.lock = Lock()
+
+    def schedule_indexing(self, path):
+
+        path = str(Path(path).resolve())
+
+        if not path.endswith(".py"):
+            return
+
+        with self.lock:
+            if path in self.timers:
+                self.timers[path].cancel()
+
+            timer = Timer(
+                self.delay,
+                self.process_file,
+                args=[path]
+            )
+
+            self.timers[path] = timer
+            timer.start()
+
+    def process_file(self, path):
+
+        try:
+            print(f"Processing: {path}")
+            self.indexer.index_file(path)
+
+        except FileNotFoundError:
+            print(f"File no longer exists: {path}")
+
+        finally:
+            with self.lock:
+                self.timers.pop(path, None)
 
     def on_modified(self, event):
-        if event.is_directory:
-            return
-
-        path = Path(event.src_path)
-
-        if path.suffix == ".py":
-            print(f"Modified: {path}")
-            self.indexer.index_file(path)
+        if not event.is_directory:
+            self.schedule_indexing(event.src_path)
 
     def on_created(self, event):
+        if not event.is_directory:
+            self.schedule_indexing(event.src_path)
+
+    def on_moved(self, event):
         if event.is_directory:
             return
 
-        path = Path(event.src_path)
+        old_path = str(Path(event.src_path).resolve())
+        new_path = str(Path(event.dest_path).resolve())
 
-        if path.suffix == ".py":
-            print(f"Created: {path}")
-            self.indexer.index_file(path)
+        with self.lock:
+            timer = self.timers.pop(old_path, None)
+
+            if timer:
+                timer.cancel()
+
+        if old_path.endswith(".py"):
+            self.indexer.store.delete_file_chunks(old_path)
+            self.indexer.file_hashes.pop(old_path, None)
+
+        if new_path.endswith(".py") and Path(new_path).is_file():
+            self.schedule_indexing(new_path)
+
+        self.indexer.save_hashes()
 
     def on_deleted(self, event):
         if event.is_directory:
@@ -35,12 +81,15 @@ class CodeChangeHandler(FileSystemEventHandler):
 
         path = str(Path(event.src_path).resolve())
 
+        with self.lock:
+            timer = self.timers.pop(path, None)
+            if timer:
+                timer.cancel()
+
         if path.endswith(".py"):
-            print(f"Deleted: {path}")
             self.indexer.store.delete_file_chunks(path)
             self.indexer.file_hashes.pop(path, None)
             self.indexer.save_hashes()
-
 
 def watch_directory(target_dir):
 
