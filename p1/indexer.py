@@ -86,3 +86,18 @@ class CodeIndexer:
 
         print("Synchronization complete!")
 
+    def get_indexing_stats(self):
+        chunks = self.store.get_all_chunks()
+
+        files = set()
+
+        for metadata in chunks["metadatas"]:
+            files.add(metadata["file_path"])
+
+        return {
+            "total_files": len(files),
+            "total_chunks": self.store.count(),
+            "files": sorted(files)
+        }
+
+

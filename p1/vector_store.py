@@ -60,3 +60,8 @@ class CodeVectorStore:
         self.collection.delete(
             where={"file_path": str(file_path)}
         )
+
+    def get_all_chunks(self):
+        return self.collection.get(
+            include=["documents", "metadatas"]
+        )
