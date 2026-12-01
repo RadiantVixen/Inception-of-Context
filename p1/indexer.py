@@ -1,10 +1,9 @@
 import json
 from pathlib import Path
-from chunker import extract_chunks
-from embedder import CodeEmbedder
-from vector_store import CodeVectorStore
-from file_tracker import calculate_file_hash
-
+from .embedder import CodeEmbedder
+from .chunker import extract_chunks
+from .vector_store import CodeVectorStore
+from .file_tracker import calculate_file_hash
 
 class CodeIndexer:
 
@@ -59,31 +58,22 @@ class CodeIndexer:
     def sync_directory(self, target_dir):
         target_dir = Path(target_dir).resolve()
 
-        # Find all current Python files
         current_files = {
             str(path.resolve())
             for path in target_dir.rglob("*.py")
             if path.is_file()
         }
-
-        # Find previously indexed files that were deleted
         previously_indexed = set(self.file_hashes.keys())
         deleted_files = previously_indexed - current_files
-
-        # Remove chunks and hashes for deleted files
         for file_path in deleted_files:
             print(f"Deleted: {file_path}")
 
             self.store.delete_file_chunks(file_path)
             del self.file_hashes[file_path]
 
-        # Index new or modified files
         for file_path in sorted(current_files):
             self.index_file(file_path)
-
-        # Persist hash changes, including deletions
         self.save_hashes()
-
         print("Synchronization complete!")
 
     def get_indexing_stats(self):

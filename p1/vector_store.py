@@ -65,3 +65,11 @@ class CodeVectorStore:
         return self.collection.get(
             include=["documents", "metadatas"]
         )
+    
+
+    def find_symbol(self, symbol_name):
+        return self.collection.get(
+            where={"name": symbol_name},
+            include=["documents", "metadatas"]
+        )
+

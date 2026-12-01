@@ -1,2 +1,15 @@
+# API
 fastapi
-uvicorn
+uvicorn[standard]
+
+# Code indexing
+sentence-transformers
+chromadb
+numpy
+
+# File monitoring
+watchdog
+
+# Configuration files (P1)
+PyYAML
+rank_bm25

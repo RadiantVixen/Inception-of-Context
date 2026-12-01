@@ -1,34 +1,41 @@
-from p1.embedder import CodeEmbedder
+from p1.indexer import CodeIndexer
 
-embedder = CodeEmbedder()
+from p2.retriever import CodeRetriever
+from p2.bm25_retriever import BM25Retriever
+from p2.hybrid_retriever import HybridRetriever
+from p2.symbol_resolver import SymbolResolver
+from p2.question_analyzer import QuestionAnalyzer
+from p2.ask_service import AskService
 
-texts = [
-    "Function that adds two numbers",
-    "Function that divides two numbers",
-    "Function that validates numeric inputs"
-]
 
-# Generate embeddings
-vectors = embedder.embed(texts)
+indexer = CodeIndexer()
 
-print("Embedding shape:", vectors.shape)
+vector = CodeRetriever(indexer)
+bm25 = BM25Retriever(indexer)
 
-# Compare the first two vectors
-similarity = embedder.similarity(
-    vectors[0],
-    vectors[1]
+hybrid = HybridRetriever(vector, bm25)
+
+resolver = SymbolResolver(indexer)
+analyzer = QuestionAnalyzer()
+
+ask_service = AskService(
+    analyzer,
+    resolver,
+    hybrid
 )
 
-print("Similarity:", similarity)
+questions = [
+    "Does authenticate exist?",
+    "Where is authenticate used?",
+    "How does authentication work?"
+]
 
-# Embed a question
-query = "Where can I perform division?"
+for question in questions:
 
-query_vector = embedder.embed([query])[0]
+    print("\nQUESTION:", question)
 
-# Compare question against all chunks
-for text, vector in zip(texts, vectors):
+    result = ask_service.retrieve_context(question)
 
-    score = embedder.similarity(query_vector, vector)
+    print("INTENT:", result["intent"])
+    print("CONTEXT:", result["context"])
 
-    print(f"{score:.4f} | {text}")

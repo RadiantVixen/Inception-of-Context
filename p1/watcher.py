@@ -1,7 +1,7 @@
 from pathlib import Path
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
-from indexer import CodeIndexer
+from .indexer import CodeIndexer
 from threading import Timer, Lock
 
 class CodeChangeHandler(FileSystemEventHandler):

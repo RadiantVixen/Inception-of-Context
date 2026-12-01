@@ -1,5 +1,13 @@
 from fastapi import FastAPI, HTTPException
 from p1.indexer import CodeIndexer
+from p2.retriever import CodeRetriever
+from p2.symbol_resolver import SymbolResolver
+from pydantic import BaseModel, Field
+from p2.bm25_retriever import BM25Retriever
+from p2.hybrid_retriever import HybridRetriever
+from p2.question_analyzer import QuestionAnalyzer
+from p2.ask_service import AskService
+
 
 app = FastAPI(
     title="Inception of Context",
@@ -8,6 +16,21 @@ app = FastAPI(
 )
 
 indexer = CodeIndexer()
+retriever = CodeRetriever(indexer)
+symbol_resolver = SymbolResolver(indexer)
+bm25_retriever = BM25Retriever(indexer)
+hybrid_retriever = HybridRetriever(
+    retriever,
+    bm25_retriever
+)
+
+analyzer = QuestionAnalyzer()
+
+ask_service = AskService(
+    analyzer,
+    symbol_resolver,
+    hybrid_retriever
+)
 
 
 @app.get("/")
@@ -29,15 +52,50 @@ def get_status():
 @app.get("/files")
 def get_files():
     return {
-        "files": inception-of-contex.p1.indexer.get_indexing_stats()["files"]
+        "files": indexer.get_indexing_stats()["files"]
     }
 
 
 @app.get("/chunks")
 def get_chunks():
-    return p1.indexer.store.get_all_chunks()
+    return indexer.store.get_all_chunks()
 
 
 @app.get("/stats")
 def get_stats():
     return indexer.get_indexing_stats()
+
+class ContextRequest(BaseModel):
+    query: str
+    top_k: int = Field(default=3, ge=1, le=20)
+
+
+@app.post("/context")
+def get_context(request: ContextRequest):
+    chunks = retriever.retrieve(
+        query=request.query,
+        top_k=request.top_k
+    )
+    return {
+        "query": request.query,
+        "results": chunks
+    }
+
+
+@app.get("/symbols/{symbol_name}")
+def get_symbol(symbol_name: str):
+    return symbol_resolver.resolve(symbol_name)
+
+
+class AskRequest(BaseModel):
+    question: str
+    top_k: int = Field(default=5, ge=1, le=20)
+
+@app.post("/ask")
+def ask(request: AskRequest):
+
+    result = ask_service.retrieve_context(
+        request.question
+    )
+
+    return result
