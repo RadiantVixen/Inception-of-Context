@@ -55,6 +55,7 @@ class CodeIndexer:
 
         print(f"Indexed {len(chunks)} chunks")
 
+
     def sync_directory(self, target_dir):
         target_dir = Path(target_dir).resolve()
 
@@ -62,19 +63,31 @@ class CodeIndexer:
             str(path.resolve())
             for path in target_dir.rglob("*.py")
             if path.is_file()
+            and not path.is_symlink()
+            and not any(part in {
+                ".git", ".venv", "venv", "__pycache__",
+                "node_modules", ".idea", ".pytest_cache",
+                "build", "dist"
+            } for part in path.parts)
         }
-        previously_indexed = set(self.file_hashes.keys())
-        deleted_files = previously_indexed - current_files
-        for file_path in deleted_files:
-            print(f"Deleted: {file_path}")
 
+        previously_indexed = {
+            path for path in self.file_hashes
+            if Path(path).is_relative_to(target_dir)
+        }
+
+        deleted_files = previously_indexed - current_files
+
+        for file_path in deleted_files:
             self.store.delete_file_chunks(file_path)
             del self.file_hashes[file_path]
 
         for file_path in sorted(current_files):
             self.index_file(file_path)
+
         self.save_hashes()
         print("Synchronization complete!")
+
 
     def get_indexing_stats(self):
         chunks = self.store.get_all_chunks()

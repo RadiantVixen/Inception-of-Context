@@ -7,6 +7,10 @@ from p2.bm25_retriever import BM25Retriever
 from p2.hybrid_retriever import HybridRetriever
 from p2.question_analyzer import QuestionAnalyzer
 from p2.ask_service import AskService
+from pathlib import Path
+from fastapi import HTTPException
+from pydantic import BaseModel
+from p1.workspace_manager import WorkspaceManager
 
 
 app = FastAPI(
@@ -31,6 +35,13 @@ ask_service = AskService(
     symbol_resolver,
     hybrid_retriever
 )
+
+workspace_manager = WorkspaceManager(
+    indexer=indexer,
+    workspace_root="/workspaces"
+)
+
+
 
 
 @app.get("/")
@@ -99,3 +110,37 @@ def ask(request: AskRequest):
     )
 
     return result
+
+
+
+class WorkspaceSelection(BaseModel):
+    path: str
+
+
+@app.get("/workspace")
+def get_workspace():
+    return workspace_manager.get_status()
+
+
+@app.get("/workspace/directories")
+def get_directories(path: str = ""):
+    try:
+        return {
+            "current_path": path,
+            "directories": workspace_manager.list_directories(path)
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/workspace/select")
+def select_workspace(request: WorkspaceSelection):
+    try:
+        return workspace_manager.select_workspace(request.path)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.on_event("shutdown")
+def shutdown_workspace():
+    workspace_manager.shutdown()

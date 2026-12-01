@@ -1,0 +1,27 @@
+services:
+  ioc-api:
+    build: .
+    container_name: ioc-api
+    ports:
+      - "8000:8000"
+    environment:
+      IOC_WORKSPACE_ROOT: /workspaces
+      OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - ./data:/app/data
+      - ${IOC_WORKSPACE_ROOT:-.}:/workspaces
+      - huggingface_cache:/root/.cache/huggingface
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ioc-ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  huggingface_cache:
+  ollama_data:
