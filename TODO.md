@@ -1,6 +1,6 @@
 # Inception of Context (IoC) — Master TODO
 
-Project: Inception of Context v1.1  
+Project: Inception of Context v1.1
 Goal: Build a fully local code intelligence system with indexing, RAG, code generation, and automated validation.
 
 Legend:
@@ -306,3 +306,4 @@ Legend:
 10. Implement validation, retries and rollback
 11. Build Patch Loop dashboard
 12. Complete Docker, integration tests and final delivery
+
