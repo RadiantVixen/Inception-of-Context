@@ -3,6 +3,7 @@ from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 from .indexer import CodeIndexer
 from threading import Timer, Lock
+from events import event_manager
 
 class CodeChangeHandler(FileSystemEventHandler):
 
@@ -69,6 +70,11 @@ class CodeChangeHandler(FileSystemEventHandler):
         if old_path.endswith(".py"):
             self.indexer.store.delete_file_chunks(old_path)
             self.indexer.file_hashes.pop(old_path, None)
+            event_manager.record(
+                "p1",
+                "file.deleted",
+                {"path": old_path}
+            )
 
         if new_path.endswith(".py") and Path(new_path).is_file():
             self.schedule_indexing(new_path)
@@ -90,6 +96,11 @@ class CodeChangeHandler(FileSystemEventHandler):
             self.indexer.store.delete_file_chunks(path)
             self.indexer.file_hashes.pop(path, None)
             self.indexer.save_hashes()
+            event_manager.record(
+                "p1",
+                "file.deleted",
+                {"path": path}
+            )
 
 def watch_directory(target_dir):
 
@@ -108,6 +119,11 @@ def watch_directory(target_dir):
     observer.start()
 
     print(f"Watching: {target_dir}")
+    event_manager.record(
+        "p1",
+        "watcher.started",
+        {"workspace": str(target_dir)}
+    )
 
     try:
         while True:
@@ -118,6 +134,11 @@ def watch_directory(target_dir):
         observer.stop()
 
     observer.join()
+    event_manager.record(
+        "p1",
+        "watcher.stopped",
+        {"workspace": str(target_dir)}
+    )
 
 
 if __name__ == "__main__":

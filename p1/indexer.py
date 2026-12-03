@@ -4,6 +4,7 @@ from .embedder import CodeEmbedder
 from .chunker import extract_chunks
 from .vector_store import CodeVectorStore
 from .file_tracker import calculate_file_hash
+from events import event_manager
 
 class CodeIndexer:
     def __init__(self):
@@ -31,32 +32,56 @@ class CodeIndexer:
         file_path = Path(file_path).resolve()
         path = str(file_path)
 
-        current_hash = calculate_file_hash(file_path)
+        try:
+            current_hash = calculate_file_hash(file_path)
 
-        if self.file_hashes.get(path) == current_hash:
-            print(f"Unchanged: {path}")
-            return
+            if self.file_hashes.get(path) == current_hash:
+                print(f"Unchanged: {path}")
+                return
 
-        print(f"Indexing: {path}")
+            print(f"Indexing: {path}")
 
-        self.store.delete_file_chunks(path)
+            self.store.delete_file_chunks(path)
 
-        chunks = extract_chunks(file_path)
+            chunks = extract_chunks(file_path)
 
-        if chunks:
-            texts = [chunk["content"] for chunk in chunks]
-            embeddings = self.embedder.embed(texts)
+            if chunks:
+                texts = [chunk["content"] for chunk in chunks]
+                embeddings = self.embedder.embed(texts)
 
-            self.store.add_chunks(chunks, embeddings)
+                self.store.add_chunks(chunks, embeddings)
 
-        self.file_hashes[path] = current_hash
-        self.save_hashes()
+            self.file_hashes[path] = current_hash
+            self.save_hashes()
+        except Exception as error:
+            event_manager.record(
+                "p1",
+                "file.index_failed",
+                {
+                    "path": path,
+                    "error_type": type(error).__name__
+                }
+            )
+            raise
 
         print(f"Indexed {len(chunks)} chunks")
+        event_manager.record(
+            "p1",
+            "file.indexed",
+            {
+                "path": path,
+                "chunks": len(chunks)
+            }
+        )
 
 
     def sync_directory(self, target_dir):
         target_dir = Path(target_dir).resolve()
+        event_manager.record(
+            "p1",
+            "workspace.sync_started",
+            {"path": str(target_dir)}
+        )
 
         current_files = {
             str(path.resolve())
@@ -80,11 +105,26 @@ class CodeIndexer:
         for file_path in deleted_files:
             self.store.delete_file_chunks(file_path)
             del self.file_hashes[file_path]
+            event_manager.record(
+                "p1",
+                "file.deleted",
+                {"path": file_path}
+            )
 
         for file_path in sorted(current_files):
             self.index_file(file_path)
 
         self.save_hashes()
+        event_manager.record(
+            "p1",
+            "workspace.sync_completed",
+            {
+                "path": str(target_dir),
+                "files": len(current_files),
+                "deleted_files": len(deleted_files),
+                "chunks": self.store.count()
+            }
+        )
         print("Synchronization complete!")
 
 
@@ -101,6 +141,3 @@ class CodeIndexer:
             "total_chunks": self.store.count(),
             "files": sorted(files)
         }
-
-
-    

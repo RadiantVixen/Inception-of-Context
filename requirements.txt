@@ -13,3 +13,4 @@ watchdog
 # Configuration files (P1)
 PyYAML
 rank_bm25
+pyyaml

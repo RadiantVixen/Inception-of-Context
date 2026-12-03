@@ -4,6 +4,7 @@ from pathlib import Path
 
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
+from events import event_manager
 
 
 IGNORED_DIRS = {
@@ -36,6 +37,11 @@ class WorkspaceEventHandler(FileSystemEventHandler):
             self.manager.indexer.store.delete_file_chunks(path)
             self.manager.indexer.file_hashes.pop(path, None)
             self.manager.indexer.save_hashes()
+            event_manager.record(
+                "p1",
+                "file.deleted",
+                {"path": path}
+            )
 
     def on_created(self, event):
         if not event.is_directory:
@@ -97,6 +103,16 @@ class WorkspaceManager:
             self.observer.stop()
             self.observer.join()
             self.observer = None
+            event_manager.record(
+                "p1",
+                "watcher.stopped",
+                {
+                    "workspace": (
+                        str(self.selected_path.relative_to(self.root))
+                        if self.selected_path else None
+                    )
+                }
+            )
 
     def remove_previous_index(self):
         if self.selected_path is None:
@@ -136,6 +152,15 @@ class WorkspaceManager:
                 recursive=True
             )
             self.observer.start()
+
+            event_manager.record(
+                "p1",
+                "watcher.started",
+                {
+                    "workspace": str(target.relative_to(self.root)),
+                    "chunks": self.indexer.store.count()
+                }
+            )
 
             return {
                 "selected": str(target.relative_to(self.root)),
