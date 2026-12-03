@@ -21,7 +21,7 @@ services:
     container_name: ioc-ollama
     volumes:
       - ollama_data:/root/.ollama
-    restart: unless-stopped
+    restart: unless-stopped 
 
 volumes:
   huggingface_cache:
