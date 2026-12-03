@@ -6,7 +6,6 @@ from .vector_store import CodeVectorStore
 from .file_tracker import calculate_file_hash
 
 class CodeIndexer:
-
     def __init__(self):
         self.embedder = CodeEmbedder()
         self.store = CodeVectorStore()
@@ -104,3 +103,4 @@ class CodeIndexer:
         }
 
 
+    

@@ -8,10 +8,8 @@ from p2.hybrid_retriever import HybridRetriever
 from p2.question_analyzer import QuestionAnalyzer
 from p2.ask_service import AskService
 from pathlib import Path
-from fastapi import HTTPException
-from pydantic import BaseModel
 from p1.workspace_manager import WorkspaceManager
-
+from p2.generator import LLMGenerator
 
 app = FastAPI(
     title="Inception of Context",
@@ -30,11 +28,6 @@ hybrid_retriever = HybridRetriever(
 
 analyzer = QuestionAnalyzer()
 
-ask_service = AskService(
-    analyzer,
-    symbol_resolver,
-    hybrid_retriever
-)
 
 workspace_manager = WorkspaceManager(
     indexer=indexer,
@@ -42,6 +35,14 @@ workspace_manager = WorkspaceManager(
 )
 
 
+generator = LLMGenerator()
+
+ask_service = AskService(
+    analyzer=analyzer,
+    symbol_resolver=symbol_resolver,
+    hybrid_retriever=hybrid_retriever,
+    generator=generator
+)
 
 
 @app.get("/")
@@ -98,20 +99,25 @@ def get_symbol(symbol_name: str):
     return symbol_resolver.resolve(symbol_name)
 
 
+
+
 class AskRequest(BaseModel):
     question: str
-    top_k: int = Field(default=5, ge=1, le=20)
+    top_k: int = 5
+
 
 @app.post("/ask")
 def ask(request: AskRequest):
-
-    result = ask_service.retrieve_context(
-        request.question
-    )
-
-    return result
-
-
+    try:
+        return ask_service.answer(
+            request.question,
+            request.top_k
+        )
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        )
 
 class WorkspaceSelection(BaseModel):
     path: str
