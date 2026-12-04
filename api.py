@@ -96,7 +96,7 @@ def select_workspace(request: WorkspaceSelection):
         raise HTTPException(status_code=400, detail=str(error))
 
 
-@app.on_event("shutdown")
+@app.on_event("/shutdown")
 def shutdown_workspace():
     workspace_manager.shutdown()
 
